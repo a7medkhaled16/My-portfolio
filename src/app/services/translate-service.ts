@@ -1,43 +1,40 @@
-import { isPlatformBrowser } from '@angular/common';
-import { Inject, Injectable, PLATFORM_ID } from '@angular/core';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { afterNextRender, ApplicationRef, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class Translate {
-  defaultLang = 'en';
+  private readonly translation = inject(TranslateService);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly document = inject(DOCUMENT);
+  private readonly currentLanguage = signal('en');
+  readonly language = this.currentLanguage.asReadonly();
 
-   constructor(
-     private translateService: TranslateService,
-     @Inject(PLATFORM_ID) private platformId: Object
-   ) {
-     if (isPlatformBrowser(this.platformId)) {
-       const savedLang = localStorage.getItem('lang');
-       if (savedLang === 'ar' || savedLang === 'en') {
-         this.defaultLang = savedLang;
-       }
-       this.translateService.setDefaultLang(this.defaultLang);
-       this.translateService.use(this.defaultLang);
-       this.changeDir(this.defaultLang);
-     }
-   }
+  constructor() {
+    const app = inject(ApplicationRef);
+    afterNextRender(() => {
+      void app.whenStable().then(() => {
+        try {
+          const saved = this.document.defaultView?.localStorage.getItem('lang');
+          if (saved === 'ar') this.changeLang(saved);
+        } catch {
+          // Keep the default language when storage is unavailable.
+        }
+      });
+    });
+  }
 
-   changeLang(lang: string) {
-     this.translateService.use(lang);
-     if (isPlatformBrowser(this.platformId)) {
-       localStorage.setItem('lang', lang);
-     }
-     this.changeDir(lang)
-   }
+  changeLang(lang: string): void {
+    if (!this.browser || (lang !== 'en' && lang !== 'ar')) return;
+    this.translation.use(lang);
+    this.currentLanguage.set(lang);
+    this.document.documentElement.lang = lang;
+    this.document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 
-   changeDir(lang:string){
-    if(lang=='ar'){
-      document.documentElement.dir='rtl'
-      document.documentElement.lang='ar'
-    }else{
-      document.documentElement.dir='ltr'
-      document.documentElement.lang='en'
+    try {
+      this.document.defaultView?.localStorage.setItem('lang', lang);
+    } catch {
+      // The language remains active for this visit.
     }
-   }
+  }
 }

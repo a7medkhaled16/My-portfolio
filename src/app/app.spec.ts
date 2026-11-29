@@ -1,9 +1,8 @@
 import { APP_INITIALIZER } from '@angular/core';
-import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { appConfig } from './app.config';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Translate } from './services/translate-service';
 import { ThemeService } from './services/toggle-dark';
 import { App } from './app';
@@ -69,24 +68,9 @@ describe('Portfolio navigation', () => {
 });
 
 describe('Initial localization', () => {
- it('waits for translations before completing initialization', async () => {
-  const previous = localStorage.getItem('lang');
-  localStorage.setItem('lang', 'en');
-  try {
-   TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting()] });
-   let ready = false;
-   const pending = TestBed.runInInjectionContext(() => Promise.all(TestBed.inject(APP_INITIALIZER).map(initialize => initialize())));
-   pending.then(() => ready = true);
-   await Promise.resolve();
-   expect(ready).toBeFalse();
-   const http = TestBed.inject(HttpTestingController);
-   http.expectOne('/i18n/en.json').flush({ home: { name: 'Ahmed Khaled' } });
-   await pending;
-   expect(ready).toBeTrue();
-   http.verify();
-  } finally {
-   if (previous === null) localStorage.removeItem('lang');
-   else localStorage.setItem('lang', previous);
-  }
+ it('loads the bundled English content for the initial render', async () => {
+  TestBed.configureTestingModule({ providers: appConfig.providers });
+  await TestBed.runInInjectionContext(() => Promise.all(TestBed.inject(APP_INITIALIZER).map(initialize => initialize())));
+  expect(TestBed.inject(TranslateService).instant('home.name')).toBe('Ahmed Khaled');
  });
 });

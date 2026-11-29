@@ -1,41 +1,45 @@
-import { Injectable, signal } from '@angular/core';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { afterNextRender, ApplicationRef, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class ThemeService {
-  isDarkMode = signal<boolean>(false);
+  private readonly document = inject(DOCUMENT);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  readonly isDarkMode = signal(false);
 
   constructor() {
-    this.loadTheme();
+    const app = inject(ApplicationRef);
+    afterNextRender(() => {
+      void app.whenStable().then(() => this.loadTheme());
+    });
   }
 
   toggleTheme(): void {
-    const newMode = !this.isDarkMode();
-    this.isDarkMode.set(newMode);
-    this.applyTheme(newMode);
-    this.saveTheme(newMode);
-  }
+    if (!this.browser) return;
+    const isDark = !this.isDarkMode();
+    this.applyTheme(isDark);
 
-  private applyTheme(isDark: boolean): void {
-    const html = document.documentElement;
-    if (isDark) {
-      html.classList.add('dark');
-    } else {
-      html.classList.remove('dark');
+    try {
+      this.document.defaultView?.localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    } catch {
+      // The theme remains active for this visit.
     }
   }
 
-  private saveTheme(isDark: boolean): void {
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  private applyTheme(isDark: boolean): void {
+    this.isDarkMode.set(isDark);
+    this.document.documentElement.classList.toggle('dark', isDark);
   }
 
   private loadTheme(): void {
-    const savedTheme = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const isDark = savedTheme === 'dark' || (!savedTheme && prefersDark);
-    
-    this.isDarkMode.set(isDark);
-    this.applyTheme(isDark);
+    const view = this.document.defaultView;
+    const prefersDark = view?.matchMedia('(prefers-color-scheme: dark)').matches ?? false;
+    let saved: string | null | undefined;
+    try {
+      saved = view?.localStorage.getItem('theme');
+    } catch {
+      // Use the system theme when storage is unavailable.
+    }
+    this.applyTheme(saved === 'dark' || (!saved && prefersDark));
   }
 }

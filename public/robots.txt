@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://my-portfolio-seven-delta-13.vercel.app/sitemap.xml
